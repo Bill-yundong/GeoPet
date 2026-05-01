@@ -48,9 +48,10 @@ class NotificationService {
             auth: authKey ? uint8ArrayToBase64(new Uint8Array(authKey)) : '',
           },
         };
+        return true;
       }
 
-      return true;
+      return false;
     } catch (error) {
       console.error('Failed to initialize notification service:', error);
       return false;

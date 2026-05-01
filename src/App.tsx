@@ -16,6 +16,7 @@ function App() {
   const [currentLocation, setCurrentLocation] = useState<Coordinate | undefined>();
   const [isTracking, setIsTracking] = useState(false);
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
+  const [notificationsDenied, setNotificationsDenied] = useState(false);
   const [activeTab, setActiveTab] = useState<'map' | 'health' | 'alerts'>('map');
   
   const trackingIntervalRef = useRef<number | null>(null);
@@ -46,10 +47,12 @@ function App() {
         setCurrentLocation({ lat: latest.lat, lng: latest.lng });
       }
       
-      const notifSupported = notificationService.isSupported();
-      if (notifSupported) {
-        const initialized = await notificationService.init();
-        setNotificationsEnabled(initialized);
+      if ('Notification' in window) {
+        if (Notification.permission === 'granted') {
+          setNotificationsEnabled(true);
+        } else if (Notification.permission === 'denied') {
+          setNotificationsDenied(true);
+        }
       }
     };
     
@@ -181,8 +184,18 @@ function App() {
   }, [notificationsEnabled]);
 
   const enableNotifications = async () => {
-    const granted = await notificationService.subscribe();
-    if (granted) {
+    if (!('Notification' in window)) {
+      alert('您的浏览器不支持通知功能');
+      return;
+    }
+    
+    if (Notification.permission === 'denied') {
+      alert('通知权限已被拒绝，请在浏览器设置中手动启用');
+      return;
+    }
+    
+    const permission = await Notification.requestPermission();
+    if (permission === 'granted') {
       setNotificationsEnabled(true);
     }
   };
@@ -236,12 +249,17 @@ function App() {
           </div>
           
           <button
-            className={`notification-btn ${notificationsEnabled ? 'enabled' : ''}`}
+            className={`notification-btn ${notificationsEnabled ? 'enabled' : ''} ${notificationsDenied ? 'denied' : ''}`}
             onClick={enableNotifications}
-            disabled={notificationsEnabled}
+            disabled={notificationsEnabled || notificationsDenied}
+            title={
+              notificationsEnabled ? '通知已启用' :
+              notificationsDenied ? '通知权限已被拒绝，请在浏览器设置中启用' :
+              '点击启用通知'
+            }
           >
-            🔔
-            {!notificationsEnabled && <span className="notification-badge">!</span>}
+            {notificationsDenied ? '🔕' : '🔔'}
+            {!notificationsEnabled && !notificationsDenied && <span className="notification-badge">!</span>}
           </button>
           
           {unreadCount > 0 && (
